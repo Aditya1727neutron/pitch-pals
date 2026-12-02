@@ -45,6 +45,7 @@ const ALLOWED_ORIGINS = Array.from(
 app.use(
   helmet({
     crossOriginResourcePolicy: false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
