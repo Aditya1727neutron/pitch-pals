@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: pitch-pals
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run prisma:generate:pg --workspace=apps/api && npm run build
+    startCommand: npm run start:prod --workspace=apps/api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_CITY
+        value: delhi-ncr
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pitch-pals-db
+          property: connectionString
+
+databases:
+  - name: pitch-pals-db
+    plan: free

@@ -1,0 +1,9 @@
+[build]
+buildCommand = "npm run prisma:generate:pg --workspace=apps/api && npm run build"
+
+[deploy]
+startCommand = "npm run start:prod --workspace=apps/api"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

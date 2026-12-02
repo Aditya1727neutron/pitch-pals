@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  name                String
+  email               String   @unique
+  passwordHash        String
+  role                String   @default("PLAYER") // PLAYER | VENUE_OWNER
+  college             String?
+  campusVerified      Boolean  @default(false)
+  area                String   @default("Hauz Khas")
+  lat                 Float    @default(28.5494)
+  lng                 Float    @default(77.2001)
+  radiusKm            Int      @default(10)
+  bio                 String?
+  sportsJson          String   @default("[]") // [{ sport, level, position }]
+  availabilityJson    String   @default("{}") // { weekdays: [], weekends: [], slots: [] }
+  badgesJson          String   @default("[]") // string[]
+  reliabilityScore    Int      @default(92)
+  gamesPlayed         Int      @default(0)
+  onTimeCount         Int      @default(0)
+  totalRatings        Int      @default(0)
+  ratingSum           Int      @default(0)
+  noShowCount         Int      @default(0)
+  isPremium           Boolean  @default(false)
+  walletBalance       Int      @default(1500)
+  shareLocation       Boolean  @default(true)
+  showOnline          Boolean  @default(true)
+  notifyGameUpdates   Boolean  @default(true)
+  notifyChatMessages  Boolean  @default(true)
+  isDemo              Boolean  @default(false)
+  onboardingCompleted Boolean  @default(false)
+  avatarColor         String   @default("#B8F34A")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  venues                   Venue[]
+  hostedGames              Game[]                    @relation("HostedGames")
+  gameParticipations       GameParticipant[]
+  captainedSquads          Squad[]                   @relation("CaptainedSquads")
+  squadMemberships         SquadMember[]
+  bookings                 Booking[]
+  conversationParticipants ConversationParticipant[]
+  messages                 Message[]
+  notifications            Notification[]
+  ratingsGiven             Rating[]                  @relation("RatingsGiven")
+  ratingsReceived          Rating[]                  @relation("RatingsReceived")
+  reviews                  Review[]
+  transactions             Transaction[]
+  passwordResetTokens      PasswordResetToken[]
+  favouriteVenues          FavouriteVenue[]
+}
+
+model Venue {
+  id               String   @id @default(cuid())
+  ownerId          String
+  owner            User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name             String
+  area             String
+  address          String
+  lat              Float
+  lng              Float
+  sportsJson       String   @default("[]")
+  pricePerHour     Int
+  peakPricePerHour Int
+  rating           Float    @default(4.6)
+  amenitiesJson    String   @default("[]")
+  openHours        String   @default("06:00 - 23:00")
+  featured         Boolean  @default(false)
+  description      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  slots      VenueSlot[]
+  games      Game[]
+  bookings   Booking[]
+  reviews    Review[]
+  favourites FavouriteVenue[]
+}
+
+model FavouriteVenue {
+  id        String   @id @default(cuid())
+  userId    String
+  venueId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, venueId])
+}
+
+model VenueSlot {
+  id          String  @id @default(cuid())
+  venueId     String
+  venue       Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  date        String // YYYY-MM-DD
+  startTime   String // HH:mm
+  endTime     String // HH:mm
+  isBlocked   Boolean @default(false)
+  discountPct Int     @default(0)
+  bookingId   String?
+}
+
+model Booking {
+  id               String   @id @default(cuid())
+  venueId          String
+  venue            Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  squadId          String?
+  squad            Squad?   @relation(fields: [squadId], references: [id], onDelete: SetNull)
+  gameId           String?
+  date             String
+  startTime        String
+  endTime          String
+  headcount        Int      @default(1)
+  totalAmount      Int
+  commissionAmount Int
+  status           String   @default("CONFIRMED") // HELD | CONFIRMED | COMPLETED | CANCELLED
+  paymentMethod    String   @default("UPI")
+  bookingCode      String   @unique
+  createdAt        DateTime @default(now())
+}
+
+model Game {
+  id              String   @id @default(cuid())
+  hostId          String
+  host            User     @relation("HostedGames", fields: [hostId], references: [id], onDelete: Cascade)
+  venueId         String
+  venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  sport           String
+  title           String
+  date            String
+  startTime       String
+  endTime         String
+  playersNeeded   Int
+  skillMin        String   @default("Beginner")
+  skillMax        String   @default("Competitive")
+  visibility      String   @default("PUBLIC") // PUBLIC | COLLEGE_ONLY | INVITE_ONLY
+  collegeFilter   String?
+  costPerHead     Int
+  totalCost       Int
+  status          String   @default("OPEN") // OPEN | FILLING | SQUAD_FULL | VENUE_CONFIRMED | PLAYED | CANCELLED
+  squadDeadline   DateTime
+  recurringWeekly Boolean  @default(false)
+  positionsJson   String   @default("[]")
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  participants GameParticipant[]
+  conversation Conversation?
+  ratings      Rating[]
+}
+
+model GameParticipant {
+  id            String   @id @default(cuid())
+  gameId        String
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position      String   @default("Flex")
+  status        String   @default("JOINED") // JOINED | WAITLIST | LEFT
+  paymentStatus String   @default("HELD") // HELD | CHARGED | REFUNDED
+  joinedAt      DateTime @default(now())
+
+  @@unique([gameId, userId])
+}
+
+model Squad {
+  id            String   @id @default(cuid())
+  name          String
+  sport         String
+  crest         String   @default("shield")
+  captainId     String
+  captain       User     @relation("CaptainedSquads", fields: [captainId], references: [id], onDelete: Cascade)
+  college       String?
+  recurringSlot String?
+  points        Int      @default(100)
+  description   String?
+  createdAt     DateTime @default(now())
+
+  members      SquadMember[]
+  conversation Conversation?
+  bookings     Booking[]
+}
+
+model SquadMember {
+  id       String   @id @default(cuid())
+  squadId  String
+  squad    Squad    @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position String   @default("Flex")
+  role     String   @default("MEMBER") // CAPTAIN | MEMBER
+  status   String   @default("ACTIVE") // ACTIVE | INVITED
+  joinedAt DateTime @default(now())
+
+  @@unique([squadId, userId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  type      String // GAME | SQUAD | DIRECT
+  title     String?
+  gameId    String?  @unique
+  game      Game?    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  squadId   String?  @unique
+  squad     Squad?   @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unreadCount    Int          @default(0)
+  lastReadAt     DateTime     @default(now())
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content        String
+  messageType    String       @default("TEXT") // TEXT | GAME_CARD | LOCATION_CARD
+  metadataJson   String?
+  createdAt      DateTime     @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation("RatingsGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUserId   String
+  toUser     User     @relation("RatingsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+  skillScore Int
+  onTime     Boolean
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([gameId, fromUserId, toUserId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String // HOLD | CHARGE | REFUND | TOPUP | PREMIUM
+  amount      Int
+  description String
+  gameId      String?
+  createdAt   DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
